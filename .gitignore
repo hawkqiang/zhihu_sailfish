@@ -1,0 +1,18 @@
+# Build outputs and mb2 scratch state
+RPMS/
+SRPMS/
+.sfdk/
+Makefile
+*.o
+moc_*.cpp
+moc_*.h
+qrc_*.cpp
+*.moc
+.qmake.stash
+documentation.list
+/zhihu_sailfish
+.zhihu_web_test
+
+# OS noise
+.DS_Store
+Thumbs.db

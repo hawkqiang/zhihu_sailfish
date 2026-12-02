@@ -1,0 +1,17 @@
+[Desktop Entry]
+Type=Application
+Name=Zhihu
+Name[zh_CN]=知乎
+Comment=Zhihu reader for Sailfish OS
+Comment[zh_CN]=知乎阅读器
+Icon=zhihu_sailfish
+Exec=/usr/bin/zhihu_sailfish
+Terminal=false
+Categories=Network;News;
+X-Nemo-Application-Type=silica-qt5
+X-Nemo-Single-Instance=no
+
+[X-Sailjail]
+Permissions=Internet;WebView
+OrganizationName=org.zhihuweb
+ApplicationName=zhihu_sailfish
