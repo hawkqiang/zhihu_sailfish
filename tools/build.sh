@@ -9,7 +9,7 @@ set -u
 PROJ=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 cd "$PROJ" || { echo "cannot enter $PROJ"; exit 1; }
 
-TARGETS="${TARGETS:-SailfishOS-5.1.0.11-aarch64 SailfishOS-5.1.0.11-armv7hl}"
+TARGETS="${TARGETS:-SailfishOS-5.1.0.11-aarch64}"
 
 clean_artifacts() {
     # Critical: leftovers from a previous target silently produce a package

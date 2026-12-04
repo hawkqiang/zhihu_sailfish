@@ -4,6 +4,7 @@
 #include <sailfishapp.h>
 
 #include "zhihuclient.h"
+#include "zhihuimageprovider.h"
 
 int main(int argc, char *argv[])
 {
@@ -12,6 +13,8 @@ int main(int argc, char *argv[])
     app->setApplicationName(QStringLiteral("zhihu_sailfish"));
 
     QScopedPointer<QQuickView> view(SailfishApp::createView());
+
+    view->engine()->addImageProvider(QStringLiteral("zhihu"), new ZhihuImageProvider());
 
     ZhihuClient client;
     view->rootContext()->setContextProperty(QStringLiteral("zhihu"), &client);

@@ -10,6 +10,8 @@ Page {
     property string title: ""
     property string detail: ""
     property var detailImages: []
+    property var detailBlocks: []
+    property var answersList: []
     property int answerCount: 0
     property int followerCount: 0
     property int visitCount: 0
@@ -27,7 +29,7 @@ Page {
         isPreviewOnly = false
         answersNext = ""
         answersEnd = true
-        listModel.clear()
+        answersList = []
 
         var preview = zhihu.cachedQuestionPreview(questionId)
         if (preview && preview.title && page.title.length === 0) {
@@ -41,12 +43,12 @@ Page {
     }
 
     function applyPreviewFallback() {
-        if (listModel.count > 0)
+        if (answersList.length > 0)
             return
         var preview = zhihu.cachedQuestionPreview(questionId)
-        if (preview && preview.answer && preview.answer.content) {
+        if (preview && preview.answer && (preview.answer.content || (preview.answer.blocks && preview.answer.blocks.length > 0))) {
             page.isPreviewOnly = true
-            listModel.append(preview.answer)
+            answersList = [preview.answer]
         }
     }
 
@@ -65,6 +67,7 @@ Page {
             else if (question.excerpt && page.detail.length === 0)
                 page.detail = question.excerpt
             page.detailImages = question.detailImages ? question.detailImages : []
+            page.detailBlocks = question.detailBlocks ? question.detailBlocks : []
             page.answerCount = question.answerCount ? question.answerCount : 0
             page.followerCount = question.followerCount ? question.followerCount : 0
             page.visitCount = question.visitCount ? question.visitCount : 0
@@ -78,12 +81,11 @@ Page {
             page.isPreviewOnly = false
             page.answersNext = isEnd ? "" : next
             page.answersEnd = isEnd
-            for (var i = 0; i < items.length; ++i)
-                listModel.append(items[i])
+            page.answersList = page.answersList.concat(items)
         }
 
         onSessionChanged: {
-            if (zhihu.signedIn && (page.needLogin || page.isPreviewOnly || listModel.count === 0))
+            if (zhihu.signedIn && (page.needLogin || page.isPreviewOnly || page.answersList.length === 0))
                 page.load()
         }
 
@@ -160,8 +162,17 @@ Page {
                 }
             }
 
+            RichBlockList {
+                visible: page.detailBlocks && page.detailBlocks.length > 0
+                x: Theme.horizontalPageMargin
+                width: parent.width - 2 * Theme.horizontalPageMargin
+                blocks: page.detailBlocks
+                fontSize: Theme.fontSizeSmall
+                textColor: Theme.secondaryColor
+            }
+
             Label {
-                visible: page.detail.length > 0
+                visible: (!page.detailBlocks || page.detailBlocks.length === 0) && page.detail.length > 0
                 x: Theme.horizontalPageMargin
                 width: parent.width - 2 * Theme.horizontalPageMargin
                 text: page.detail
@@ -169,37 +180,6 @@ Page {
                 wrapMode: Text.Wrap
                 font.pixelSize: Theme.fontSizeSmall
                 color: Theme.secondaryColor
-            }
-
-            Flow {
-                x: Theme.horizontalPageMargin
-                width: parent.width - 2 * Theme.horizontalPageMargin
-                spacing: Theme.paddingSmall
-                visible: page.detailImages && page.detailImages.length > 0
-
-                Repeater {
-                    model: page.detailImages
-
-                    Item {
-                        width: (parent.width - Theme.paddingSmall * 2) / 3
-                        height: width * 1.2
-                        clip: true
-
-                        Image {
-                            anchors.fill: parent
-                            source: modelData
-                            fillMode: Image.PreserveAspectCrop
-                            asynchronous: true
-                            smooth: true
-                        }
-
-                        MouseArea {
-                            anchors.fill: parent
-                            onClicked: pageStack.push(Qt.resolvedUrl("ImageViewPage.qml"),
-                                                      { imageUrl: modelData })
-                        }
-                    }
-                }
             }
 
             Row {
@@ -292,7 +272,7 @@ Page {
             }
 
             Repeater {
-                model: ListModel { id: listModel }
+                model: page.answersList
 
                 BackgroundItem {
                     id: ansRow
@@ -308,15 +288,23 @@ Page {
 
                         Label {
                             width: parent.width
-                            text: model.authorName && model.authorName.length > 0 ? model.authorName : "匿名用户"
+                            text: modelData.authorName && modelData.authorName.length > 0 ? modelData.authorName : "匿名用户"
                             color: Theme.highlightColor
                             font.pixelSize: Theme.fontSizeSmall
                             font.bold: true
                         }
 
-                        Label {
+                        RichBlockList {
+                            visible: modelData.blocks && modelData.blocks.length > 0
                             width: parent.width
-                            text: model.content && model.content.length > 0 ? model.content : (model.excerpt ? model.excerpt : "")
+                            blocks: modelData.blocks ? modelData.blocks : []
+                            fontSize: Theme.fontSizeSmall
+                        }
+
+                        Label {
+                            visible: (!modelData.blocks || modelData.blocks.length === 0)
+                            width: parent.width
+                            text: modelData.content && modelData.content.length > 0 ? modelData.content : (modelData.excerpt ? modelData.excerpt : "")
                             textFormat: Text.RichText
                             wrapMode: Text.Wrap
                             font.pixelSize: Theme.fontSizeSmall
@@ -326,12 +314,12 @@ Page {
                             spacing: Theme.paddingLarge
 
                             Label {
-                                text: "赞同 " + (model.voteupCount ? model.voteupCount : 0)
+                                text: "赞同 " + (modelData.voteupCount ? modelData.voteupCount : 0)
                                 font.pixelSize: Theme.fontSizeExtraSmall
                                 color: Theme.secondaryColor
                             }
                             Label {
-                                text: (model.commentCount ? model.commentCount : 0) + " 评论 · 点按查看详情与评论"
+                                text: (modelData.commentCount ? modelData.commentCount : 0) + " 评论 · 点按查看详情与评论"
                                 font.pixelSize: Theme.fontSizeExtraSmall
                                 color: Theme.secondaryColor
                             }
@@ -344,8 +332,8 @@ Page {
                     }
 
                     onClicked: {
-                        if (model.id) {
-                            pageStack.push(Qt.resolvedUrl("AnswerPage.qml"), { answerId: model.id })
+                        if (modelData.id) {
+                            pageStack.push(Qt.resolvedUrl("AnswerPage.qml"), { answerId: modelData.id })
                         }
                     }
                 }
@@ -357,7 +345,7 @@ Page {
                 text: "加载更多回答"
                 onClicked: {
                     page.loading = true
-                    zhihu.loadAnswers(page.questionId, listModel.count, "default")
+                    zhihu.loadAnswers(page.questionId, page.answersList.length, "default")
                 }
             }
 

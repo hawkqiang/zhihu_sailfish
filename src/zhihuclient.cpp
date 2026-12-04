@@ -1,4 +1,5 @@
 #include "zhihuclient.h"
+#include "zhihuimageprovider.h"
 #include "zse96.h"
 
 #include <QDateTime>
@@ -559,14 +560,9 @@ QString ZhihuClient::extractFirstImage(const QString &html)
         m = reSrc.match(html);
     }
     if (m.hasMatch()) {
-        QString u = m.captured(1);
-        if (!u.startsWith(QStringLiteral("data:"), Qt::CaseInsensitive)) {
-            if (u.startsWith(QStringLiteral("//")))
-                u = QStringLiteral("https:") + u;
-            else if (u.startsWith(QStringLiteral("http://")))
-                u = QStringLiteral("https://") + u.mid(7);
+        const QString u = ZhihuImageProvider::normalizeUrl(m.captured(1));
+        if (!u.isEmpty())
             return u;
-        }
     }
     return QString();
 }
@@ -666,14 +662,10 @@ QStringList ZhihuClient::extractImageUrls(const QString &html)
         QString best;
         QString fallback;
         while (ai.hasNext()) {
-            QString u = ai.next().captured(1).trimmed();
-            if (u.isEmpty() || u.startsWith(QStringLiteral("data:"), Qt::CaseInsensitive))
+            const QString u = ZhihuImageProvider::normalizeUrl(ai.next().captured(1));
+            if (u.isEmpty())
                 continue;
-            if (u.startsWith(QStringLiteral("//")))
-                u = QStringLiteral("https:") + u;
-            else if (u.startsWith(QStringLiteral("http://")))
-                u = QStringLiteral("https://") + u.mid(7);
-            if (u.endsWith(QStringLiteral(".gif")) || u.contains(QStringLiteral("zhimg.com"))) {
+            if (u.contains(QStringLiteral("zhimg.com")) || u.endsWith(QStringLiteral(".gif"))) {
                 best = u;
                 break;
             }
@@ -685,6 +677,101 @@ QStringList ZhihuClient::extractImageUrls(const QString &html)
             urls.append(url);
     }
     return urls;
+}
+
+static QString pickBestImgUrl(const QString &tag)
+{
+    static const QRegularExpression attrActual(
+        QStringLiteral("(?:data-actualsrc|data-original|data-default-watermark-src|data-src)"
+                       "\\s*=\\s*[\"']([^\"']+)[\"']"),
+        QRegularExpression::CaseInsensitiveOption);
+    static const QRegularExpression attrSrc(
+        QStringLiteral("\\bsrc\\s*=\\s*[\"']([^\"']+)[\"']"),
+        QRegularExpression::CaseInsensitiveOption);
+
+    const QRegularExpressionMatch mActual = attrActual.match(tag);
+    if (mActual.hasMatch()) {
+        const QString u = ZhihuImageProvider::normalizeUrl(mActual.captured(1));
+        if (!u.isEmpty())
+            return u;
+    }
+    const QRegularExpressionMatch mSrc = attrSrc.match(tag);
+    if (mSrc.hasMatch()) {
+        const QString u = ZhihuImageProvider::normalizeUrl(mSrc.captured(1));
+        if (!u.isEmpty())
+            return u;
+    }
+    return QString();
+}
+
+static QString cleanTextFragment(QString chunk)
+{
+    chunk.remove(QRegularExpression(QStringLiteral("</?figure[^>]*>"), QRegularExpression::CaseInsensitiveOption));
+    chunk.replace(QRegularExpression(QStringLiteral("<figcaption[^>]*>"), QRegularExpression::CaseInsensitiveOption),
+                  QStringLiteral("<p><i>"));
+    chunk.replace(QRegularExpression(QStringLiteral("</figcaption>"), QRegularExpression::CaseInsensitiveOption),
+                  QStringLiteral("</i></p>"));
+    return chunk.trimmed();
+}
+
+QVariantList ZhihuClient::extractContentBlocks(const QString &html)
+{
+    QVariantList blocks;
+    if (html.isEmpty())
+        return blocks;
+
+    QString out = html;
+    out.remove(QRegularExpression(QStringLiteral("<script[^>]*>[\\s\\S]*?</script>"),
+                                  QRegularExpression::CaseInsensitiveOption));
+    out.remove(QRegularExpression(QStringLiteral("<style[^>]*>[\\s\\S]*?</style>"),
+                                  QRegularExpression::CaseInsensitiveOption));
+    out.remove(QRegularExpression(QStringLiteral("<iframe[^>]*>[\\s\\S]*?</iframe>"),
+                                  QRegularExpression::CaseInsensitiveOption));
+    out.remove(QRegularExpression(QStringLiteral("</?noscript>"),
+                                  QRegularExpression::CaseInsensitiveOption));
+
+    static const QRegularExpression imgRe(QStringLiteral("<img\\b[^>]*>"),
+                                          QRegularExpression::CaseInsensitiveOption);
+
+    int lastPos = 0;
+    QString prevImgUrl;
+    QString pendingText;
+    QRegularExpressionMatchIterator it = imgRe.globalMatch(out);
+    while (it.hasNext()) {
+        const QRegularExpressionMatch match = it.next();
+        pendingText += out.mid(lastPos, match.capturedStart() - lastPos);
+        lastPos = match.capturedEnd();
+
+        const QString url = pickBestImgUrl(match.captured(0));
+        if (url.isEmpty() || url == prevImgUrl)
+            continue;
+        prevImgUrl = url;
+
+        const QString cleanedText = cleanTextFragment(pendingText);
+        if (!stripToText(cleanedText).isEmpty()) {
+            QVariantMap tb;
+            tb.insert(QStringLiteral("type"), QStringLiteral("text"));
+            tb.insert(QStringLiteral("text"), cleanedText);
+            blocks.append(tb);
+        }
+        pendingText.clear();
+
+        QVariantMap ib;
+        ib.insert(QStringLiteral("type"), QStringLiteral("image"));
+        ib.insert(QStringLiteral("url"), url);
+        ib.insert(QStringLiteral("source"), ZhihuImageProvider::encodeProviderUrl(url));
+        blocks.append(ib);
+    }
+
+    pendingText += out.mid(lastPos);
+    const QString tailText = cleanTextFragment(pendingText);
+    if (!stripToText(tailText).isEmpty()) {
+        QVariantMap tb;
+        tb.insert(QStringLiteral("type"), QStringLiteral("text"));
+        tb.insert(QStringLiteral("text"), tailText);
+        blocks.append(tb);
+    }
+    return blocks;
 }
 
 QVariantMap ZhihuClient::normalizeAnswer(const QVariantMap &target)
@@ -722,6 +809,35 @@ QVariantMap ZhihuClient::normalizeAnswer(const QVariantMap &target)
             imgs.prepend(t);
     }
     out.insert(QStringLiteral("images"), imgs);
+
+    const QString rawContent = target.value(QStringLiteral("content")).toString();
+    QVariantList blocks = extractContentBlocks(rawContent);
+    if (blocks.isEmpty() && !content.isEmpty()) {
+        QVariantMap tb;
+        tb.insert(QStringLiteral("type"), QStringLiteral("text"));
+        tb.insert(QStringLiteral("text"), content);
+        blocks.append(tb);
+    }
+    bool hasImgBlock = false;
+    for (int i = 0; i < blocks.size(); ++i) {
+        if (blocks.at(i).toMap().value(QStringLiteral("type")) == QLatin1String("image")) {
+            hasImgBlock = true;
+            break;
+        }
+    }
+    if (!hasImgBlock && !imgs.isEmpty()) {
+        for (int i = 0; i < imgs.size(); ++i) {
+            const QString u = ZhihuImageProvider::normalizeUrl(imgs.at(i));
+            if (u.isEmpty())
+                continue;
+            QVariantMap ib;
+            ib.insert(QStringLiteral("type"), QStringLiteral("image"));
+            ib.insert(QStringLiteral("url"), u);
+            ib.insert(QStringLiteral("source"), ZhihuImageProvider::encodeProviderUrl(u));
+            blocks.append(ib);
+        }
+    }
+    out.insert(QStringLiteral("blocks"), blocks);
     out.insert(QStringLiteral("excerpt"), excerpt);
     out.insert(QStringLiteral("voteupCount"), target.value(QStringLiteral("voteup_count")).toInt());
     out.insert(QStringLiteral("commentCount"), target.value(QStringLiteral("comment_count")).toInt());
@@ -1027,6 +1143,7 @@ void ZhihuClient::handle(QNetworkReply *reply, Ctx ctx)
         out.insert(QStringLiteral("title"), object.value(QStringLiteral("title")).toString());
         out.insert(QStringLiteral("detail"), sanitizeRichHtml(object.value(QStringLiteral("detail")).toString()));
         out.insert(QStringLiteral("detailImages"), extractImageUrls(object.value(QStringLiteral("detail")).toString()));
+        out.insert(QStringLiteral("detailBlocks"), extractContentBlocks(object.value(QStringLiteral("detail")).toString()));
         out.insert(QStringLiteral("excerpt"), stripToText(object.value(QStringLiteral("excerpt")).toString()));
         out.insert(QStringLiteral("answerCount"), object.value(QStringLiteral("answer_count")).toInt());
         out.insert(QStringLiteral("followerCount"), object.value(QStringLiteral("follower_count")).toInt());
@@ -1441,4 +1558,9 @@ QVariantMap ZhihuClient::cachedQuestionPreview(const QString &questionId) const
 QVariantMap ZhihuClient::cachedAnswerPreview(const QString &answerId) const
 {
     return m_answerPreviews.value(answerId);
+}
+
+QString ZhihuClient::imageSource(const QString &rawUrl) const
+{
+    return ZhihuImageProvider::encodeProviderUrl(rawUrl);
 }

@@ -62,6 +62,7 @@ public:
 
     Q_INVOKABLE QVariantMap cachedQuestionPreview(const QString &questionId) const;
     Q_INVOKABLE QVariantMap cachedAnswerPreview(const QString &answerId) const;
+    Q_INVOKABLE QString imageSource(const QString &rawUrl) const;
 
 signals:
     void feedReady(const QString &feedName, const QVariantList &items, const QString &next, bool isEnd);
@@ -120,6 +121,7 @@ private:
     static QString stripToText(const QString &html);
     static QString sanitizeRichHtml(const QString &html);
     static QStringList extractImageUrls(const QString &html);
+    static QVariantList extractContentBlocks(const QString &html);
     static QString extractFirstImage(const QString &html);
     static QVariantMap normalizeAnswer(const QVariantMap &target);
     static QVariantMap normalizeComment(const QVariantMap &item);

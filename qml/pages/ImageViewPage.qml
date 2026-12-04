@@ -34,7 +34,7 @@ Page {
             anchors.centerIn: parent
             width: surface.width
             height: surface.height
-            source: page.imageUrl
+            source: page.imageUrl.length > 0 ? zhihu.imageSource(page.imageUrl) : ""
             fillMode: Image.PreserveAspectFit
             asynchronous: true
             smooth: true

@@ -12,6 +12,7 @@ Page {
     property string authorHeadline: ""
     property string content: ""
     property var contentImages: []
+    property var contentBlocks: []
     property string errorText: ""
     property bool needLogin: false
     property int votes: 0
@@ -35,6 +36,7 @@ Page {
         else if (a.excerpt)
             page.content = a.excerpt
         page.contentImages = a.images ? a.images : []
+        page.contentBlocks = a.blocks ? a.blocks : []
         page.votes = a.voteupCount ? a.voteupCount : 0
         page.commentCount = a.commentCount ? a.commentCount : 0
     }
@@ -152,47 +154,22 @@ Page {
                 }
             }
 
+            RichBlockList {
+                visible: page.contentBlocks && page.contentBlocks.length > 0
+                x: Theme.horizontalPageMargin
+                width: parent.width - 2 * Theme.horizontalPageMargin
+                blocks: page.contentBlocks
+                fontSize: Theme.fontSizeSmall
+            }
+
             Label {
-                visible: page.content.length > 0
+                visible: (!page.contentBlocks || page.contentBlocks.length === 0) && page.content.length > 0
                 x: Theme.horizontalPageMargin
                 width: parent.width - 2 * Theme.horizontalPageMargin
                 text: page.content
                 textFormat: Text.RichText
                 wrapMode: Text.Wrap
                 font.pixelSize: Theme.fontSizeSmall
-            }
-
-            // Tappable image thumbnails. Rich text <img> cannot receive input,
-            // so the same pictures are listed here and open in the viewer.
-            Flow {
-                x: Theme.horizontalPageMargin
-                width: parent.width - 2 * Theme.horizontalPageMargin
-                spacing: Theme.paddingSmall
-                visible: page.contentImages && page.contentImages.length > 0
-
-                Repeater {
-                    model: page.contentImages
-
-                    Item {
-                        width: (parent.width - Theme.paddingSmall * 2) / 3
-                        height: width * 1.2
-                        clip: true
-
-                        Image {
-                            anchors.fill: parent
-                            source: modelData
-                            fillMode: Image.PreserveAspectCrop
-                            asynchronous: true
-                            smooth: true
-                        }
-
-                        MouseArea {
-                            anchors.fill: parent
-                            onClicked: pageStack.push(Qt.resolvedUrl("ImageViewPage.qml"),
-                                                      { imageUrl: modelData })
-                        }
-                    }
-                }
             }
 
             Row {

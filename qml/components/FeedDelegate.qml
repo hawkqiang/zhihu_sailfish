@@ -98,7 +98,7 @@ Column {
             id: thumb
             anchors.fill: parent
             anchors.rightMargin: delegate.width * 0.18
-            source: delegate.imageUrl
+            source: delegate.imageUrl.length > 0 ? zhihu.imageSource(delegate.imageUrl) : ""
             fillMode: Image.PreserveAspectFit
             asynchronous: true
             smooth: true
