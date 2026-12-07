@@ -52,8 +52,8 @@ Column {
                 Image {
                     id: inlineImg
                     anchors.fill: parent
-                    source: visible ? (modelData.source ? modelData.source : zhihu.imageSource(modelData.url)) : ""
-                    sourceSize.width: 900
+                    source: visible ? (modelData.source ? modelData.source : zhihu.imageSource(modelData.url, true)) : ""
+                    sourceSize.width: 400
                     fillMode: Image.PreserveAspectFit
                     asynchronous: true
                     cache: false

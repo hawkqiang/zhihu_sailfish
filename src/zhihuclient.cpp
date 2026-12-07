@@ -759,7 +759,7 @@ QVariantList ZhihuClient::extractContentBlocks(const QString &html)
         QVariantMap ib;
         ib.insert(QStringLiteral("type"), QStringLiteral("image"));
         ib.insert(QStringLiteral("url"), url);
-        ib.insert(QStringLiteral("source"), ZhihuImageProvider::encodeProviderUrl(url));
+        ib.insert(QStringLiteral("source"), ZhihuImageProvider::encodeProviderUrl(url, true));
         blocks.append(ib);
     }
 
@@ -833,7 +833,7 @@ QVariantMap ZhihuClient::normalizeAnswer(const QVariantMap &target)
             QVariantMap ib;
             ib.insert(QStringLiteral("type"), QStringLiteral("image"));
             ib.insert(QStringLiteral("url"), u);
-            ib.insert(QStringLiteral("source"), ZhihuImageProvider::encodeProviderUrl(u));
+            ib.insert(QStringLiteral("source"), ZhihuImageProvider::encodeProviderUrl(u, true));
             blocks.append(ib);
         }
     }
@@ -1562,7 +1562,7 @@ QVariantMap ZhihuClient::cachedAnswerPreview(const QString &answerId) const
     return m_answerPreviews.value(answerId);
 }
 
-QString ZhihuClient::imageSource(const QString &rawUrl) const
+QString ZhihuClient::imageSource(const QString &rawUrl, bool thumbnail) const
 {
-    return ZhihuImageProvider::encodeProviderUrl(rawUrl);
+    return ZhihuImageProvider::encodeProviderUrl(rawUrl, thumbnail);
 }

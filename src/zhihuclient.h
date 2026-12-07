@@ -62,7 +62,7 @@ public:
 
     Q_INVOKABLE QVariantMap cachedQuestionPreview(const QString &questionId) const;
     Q_INVOKABLE QVariantMap cachedAnswerPreview(const QString &answerId) const;
-    Q_INVOKABLE QString imageSource(const QString &rawUrl) const;
+    Q_INVOKABLE QString imageSource(const QString &rawUrl, bool thumbnail = false) const;
 
 signals:
     void feedReady(const QString &feedName, const QVariantList &items, const QString &next, bool isEnd);
