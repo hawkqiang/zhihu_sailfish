@@ -16,6 +16,7 @@ public:
     QImage requestImage(const QString &id, QSize *size, const QSize &requestedSize) Q_DECL_OVERRIDE;
 
     static QString normalizeUrl(const QString &raw);
+    static QString fullUrl(const QString &raw);
     static QString encodeProviderUrl(const QString &raw, bool thumbnail = false);
     static QString thumbnailUrl(const QString &raw);
 

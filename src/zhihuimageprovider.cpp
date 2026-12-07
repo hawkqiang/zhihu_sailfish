@@ -39,24 +39,43 @@ QString ZhihuImageProvider::normalizeUrl(const QString &raw)
     return url;
 }
 
+QString ZhihuImageProvider::fullUrl(const QString &raw)
+{
+    QString url = normalizeUrl(raw);
+    if (url.isEmpty() || !url.contains(QStringLiteral("zhimg.com"), Qt::CaseInsensitive))
+        return url;
+    // Normalize originals to a large-but-bounded variant for the tap-to-zoom
+    // viewer: _1440w is high quality yet ~115 KB.
+    static const QRegularExpression re(
+        QStringLiteral("^(https?://[^/]+)(?:/[0-9]+[wh]?)?/(v2-[0-9a-f]+)(?:_[0-9a-z]+)?\\.(?:jpg|jpeg|png|webp)(?:[?#].*)?$"),
+        QRegularExpression::CaseInsensitiveOption);
+    const QRegularExpressionMatch m = re.match(url);
+    if (m.hasMatch()) {
+        return m.captured(1) + QLatin1Char('/') + m.captured(2)
+               + QStringLiteral("_1440w.webp");
+    }
+    return url;
+}
+
 QString ZhihuImageProvider::thumbnailUrl(const QString &raw)
 {
     QString url = normalizeUrl(raw);
     if (url.isEmpty() || !url.contains(QStringLiteral("zhimg.com"), Qt::CaseInsensitive))
         return url;
 
-    // Zhihu CDN serves size-suffixed variants. Requesting _400w directly is
-    // far cheaper than downloading a 1440w original and downscaling locally.
-    static const QRegularExpression sizeSuffix(
-        QStringLiteral("_(?:\\d+w|b|r|orig)(?=\\.(?:jpg|jpeg|png|webp)(?:[?#]|$))"),
+    // Zhihu CDN image names look like:
+    //   https://picx.zhimg.com/<80|50|100|...>/v2-<hash>_<size>.<ext>?query
+    // or without the size-folder. The 3x-md5 hash (v2-...) is the stable part.
+    // Rebuild to a known-small, well-balanced variant: _720w.webp (~68 KB) for
+    // list thumbnails, which the device (libqwebp present) decodes natively.
+    static const QRegularExpression re(
+        QStringLiteral("^(https?://[^/]+)(?:/[0-9]+[wh]?)?/(v2-[0-9a-f]+)(?:_[0-9a-z]+)?\\.(?:jpg|jpeg|png|webp)(?:[?#].*)?$"),
         QRegularExpression::CaseInsensitiveOption);
-    url.replace(sizeSuffix, QStringLiteral("_400w"));
-
-    // Qt 5.6 in this SDK has no libqwebp, so ask for JPEG.
-    static const QRegularExpression webpRe(
-        QStringLiteral("\\.webp(?=($|[?#]))"),
-        QRegularExpression::CaseInsensitiveOption);
-    url.replace(webpRe, QStringLiteral(".jpg"));
+    const QRegularExpressionMatch m = re.match(url);
+    if (m.hasMatch()) {
+        return m.captured(1) + QLatin1Char('/') + m.captured(2)
+               + QStringLiteral("_720w.webp");
+    }
     return url;
 }
 

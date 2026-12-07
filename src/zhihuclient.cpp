@@ -758,8 +758,8 @@ QVariantList ZhihuClient::extractContentBlocks(const QString &html)
 
         QVariantMap ib;
         ib.insert(QStringLiteral("type"), QStringLiteral("image"));
-        ib.insert(QStringLiteral("url"), url);
-        ib.insert(QStringLiteral("source"), ZhihuImageProvider::encodeProviderUrl(url, true));
+        ib.insert(QStringLiteral("url"), ZhihuImageProvider::fullUrl(url));
+        ib.insert(QStringLiteral("source"), ZhihuImageProvider::thumbnailUrl(url));
         blocks.append(ib);
     }
 
@@ -832,8 +832,8 @@ QVariantMap ZhihuClient::normalizeAnswer(const QVariantMap &target)
                 continue;
             QVariantMap ib;
             ib.insert(QStringLiteral("type"), QStringLiteral("image"));
-            ib.insert(QStringLiteral("url"), u);
-            ib.insert(QStringLiteral("source"), ZhihuImageProvider::encodeProviderUrl(u, true));
+            ib.insert(QStringLiteral("url"), ZhihuImageProvider::fullUrl(u));
+            ib.insert(QStringLiteral("source"), ZhihuImageProvider::thumbnailUrl(u));
             blocks.append(ib);
         }
     }
@@ -1318,8 +1318,10 @@ void ZhihuClient::loadRecommend(const QString &nextUrl)
     Ctx ctx;
     ctx.op = QStringLiteral("recommend");
     ctx.nextUrl = nextUrl;
-    ctx.batchTarget = nextUrl.isEmpty() ? 30 : 24;
-    ctx.batchPagesLeft = 6;
+    // Show the first page immediately so the list appears fast. Additional items
+    // come from the "load more" footer (which passes the paging.next URL).
+    ctx.batchTarget = nextUrl.isEmpty() ? 15 : 15;
+    ctx.batchPagesLeft = 1;
     fetchRecommendPage(ctx);
 }
 
@@ -1564,5 +1566,10 @@ QVariantMap ZhihuClient::cachedAnswerPreview(const QString &answerId) const
 
 QString ZhihuClient::imageSource(const QString &rawUrl, bool thumbnail) const
 {
-    return ZhihuImageProvider::encodeProviderUrl(rawUrl, thumbnail);
+    // Return a direct https CDN URL so QML's Image loads it on the main thread
+    // via the QML engine's own (reliable, non-deadlocking) network stack.
+    // The previous QQuickImageProvider fetched on worker threads and deadlocked.
+    const QString u = thumbnail ? ZhihuImageProvider::thumbnailUrl(rawUrl)
+                                : ZhihuImageProvider::fullUrl(rawUrl);
+    return u;
 }
