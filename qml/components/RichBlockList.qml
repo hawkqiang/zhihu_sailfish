@@ -30,11 +30,13 @@ Column {
 
             Item {
                 id: imgWrap
-                visible: modelData.type === "image" && modelData.url && modelData.url.length > 0
+                visible: modelData.type === "image" && !!modelData.url && modelData.url.length > 0
                 width: parent.width
+                // Keep a fixed aspect-safe height once loaded, and avoid spinning
+                // BusyIndicator animations on every image to keep scrolling smooth.
                 height: visible
                         ? (inlineImg.status === Image.Ready && inlineImg.implicitWidth > 0
-                           ? Math.min(parent.width * 1.45,
+                           ? Math.min(parent.width * 1.4,
                                       Math.max(Theme.itemSizeSmall,
                                                parent.width * inlineImg.implicitHeight / inlineImg.implicitWidth))
                            : Theme.itemSizeLarge)
@@ -51,16 +53,19 @@ Column {
                     id: inlineImg
                     anchors.fill: parent
                     source: visible ? (modelData.source ? modelData.source : zhihu.imageSource(modelData.url)) : ""
+                    sourceSize.width: 900
                     fillMode: Image.PreserveAspectFit
                     asynchronous: true
+                    cache: false
                     smooth: true
                 }
 
-                BusyIndicator {
+                Label {
                     anchors.centerIn: parent
-                    size: BusyIndicatorSize.Small
-                    running: imgWrap.visible && inlineImg.status === Image.Loading
-                    visible: running
+                    visible: imgWrap.visible && inlineImg.status === Image.Loading
+                    text: "加载图片中…"
+                    font.pixelSize: Theme.fontSizeExtraSmall
+                    color: Theme.secondaryColor
                 }
 
                 Label {

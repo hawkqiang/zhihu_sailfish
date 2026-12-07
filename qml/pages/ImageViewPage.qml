@@ -35,8 +35,10 @@ Page {
             width: surface.width
             height: surface.height
             source: page.imageUrl.length > 0 ? zhihu.imageSource(page.imageUrl) : ""
+            sourceSize.width: 2048
             fillMode: Image.PreserveAspectFit
             asynchronous: true
+            cache: false
             smooth: true
 
             scale: page.zoomFactor

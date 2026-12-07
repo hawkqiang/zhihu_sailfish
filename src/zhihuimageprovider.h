@@ -5,6 +5,7 @@
 #include <QImage>
 #include <QMutex>
 #include <QQuickImageProvider>
+#include <QSemaphore>
 #include <QString>
 
 class ZhihuImageProvider : public QQuickImageProvider
@@ -18,10 +19,12 @@ public:
     static QString encodeProviderUrl(const QString &raw);
 
 private:
-    QImage fetchAndDecode(const QString &url, bool allowFallback) const;
+    QImage fetchAndDecode(const QString &url, int maxDim, bool allowFallback) const;
+    static QImage decodeScaled(const QByteArray &bytes, int maxDim);
 
     mutable QMutex m_mutex;
     mutable QCache<QString, QImage> m_cache;
+    mutable QSemaphore m_netSlots;
 };
 
 #endif // ZHIHUIMAGEPROVIDER_H

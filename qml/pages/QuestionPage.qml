@@ -9,9 +9,7 @@ Page {
     property bool loading: false
     property string title: ""
     property string detail: ""
-    property var detailImages: []
     property var detailBlocks: []
-    property var answersList: []
     property int answerCount: 0
     property int followerCount: 0
     property int visitCount: 0
@@ -22,6 +20,20 @@ Page {
     property string answersNext: ""
     property bool answersEnd: true
 
+    function appendAnswerItem(a) {
+        if (!a)
+            return
+        answerModel.append({
+            id: a.id ? String(a.id) : "",
+            authorName: a.authorName ? String(a.authorName) : "匿名用户",
+            content: a.content ? String(a.content) : "",
+            excerpt: a.excerpt ? String(a.excerpt) : "",
+            blocksJson: a.blocksJson ? String(a.blocksJson) : "[]",
+            voteupCount: a.voteupCount ? Number(a.voteupCount) : 0,
+            commentCount: a.commentCount ? Number(a.commentCount) : 0
+        })
+    }
+
     function load() {
         loading = true
         errorText = ""
@@ -29,7 +41,7 @@ Page {
         isPreviewOnly = false
         answersNext = ""
         answersEnd = true
-        answersList = []
+        answerModel.clear()
 
         var preview = zhihu.cachedQuestionPreview(questionId)
         if (preview && preview.title && page.title.length === 0) {
@@ -43,12 +55,12 @@ Page {
     }
 
     function applyPreviewFallback() {
-        if (answersList.length > 0)
+        if (answerModel.count > 0)
             return
         var preview = zhihu.cachedQuestionPreview(questionId)
         if (preview && preview.answer && (preview.answer.content || (preview.answer.blocks && preview.answer.blocks.length > 0))) {
             page.isPreviewOnly = true
-            answersList = [preview.answer]
+            appendAnswerItem(preview.answer)
         }
     }
 
@@ -66,7 +78,6 @@ Page {
                 page.detail = question.detail
             else if (question.excerpt && page.detail.length === 0)
                 page.detail = question.excerpt
-            page.detailImages = question.detailImages ? question.detailImages : []
             page.detailBlocks = question.detailBlocks ? question.detailBlocks : []
             page.answerCount = question.answerCount ? question.answerCount : 0
             page.followerCount = question.followerCount ? question.followerCount : 0
@@ -81,11 +92,12 @@ Page {
             page.isPreviewOnly = false
             page.answersNext = isEnd ? "" : next
             page.answersEnd = isEnd
-            page.answersList = page.answersList.concat(items)
+            for (var i = 0; i < items.length; ++i)
+                page.appendAnswerItem(items[i])
         }
 
         onSessionChanged: {
-            if (zhihu.signedIn && (page.needLogin || page.isPreviewOnly || page.answersList.length === 0))
+            if (zhihu.signedIn && (page.needLogin || page.isPreviewOnly || answerModel.count === 0))
                 page.load()
         }
 
@@ -114,13 +126,15 @@ Page {
         }
     }
 
-    SilicaFlickable {
+    SilicaListView {
+        id: list
         anchors.fill: parent
-        contentHeight: column.height + Theme.paddingLarge
+        cacheBuffer: 600
+        model: ListModel { id: answerModel }
 
-        Column {
-            id: column
-            width: parent.width
+        header: Column {
+            id: headerCol
+            width: list.width
             spacing: Theme.paddingMedium
 
             PageHeader {
@@ -270,74 +284,87 @@ Page {
                 width: parent.width
                 color: Theme.primaryColor
             }
+        }
 
-            Repeater {
-                model: page.answersList
+        delegate: BackgroundItem {
+            id: ansRow
+            width: list.width
+            height: ansCol.height + Theme.paddingLarge * 2
 
-                BackgroundItem {
-                    id: ansRow
-                    width: column.width
-                    height: ansCol.height + Theme.paddingLarge * 2
+            property var parsedBlocks: []
 
-                    Column {
-                        id: ansCol
-                        x: Theme.horizontalPageMargin
-                        y: Theme.paddingLarge
-                        width: ansRow.width - 2 * Theme.horizontalPageMargin
-                        spacing: Theme.paddingMedium
-
-                        Label {
-                            width: parent.width
-                            text: modelData.authorName && modelData.authorName.length > 0 ? modelData.authorName : "匿名用户"
-                            color: Theme.highlightColor
-                            font.pixelSize: Theme.fontSizeSmall
-                            font.bold: true
-                        }
-
-                        RichBlockList {
-                            visible: modelData.blocks && modelData.blocks.length > 0
-                            width: parent.width
-                            blocks: modelData.blocks ? modelData.blocks : []
-                            fontSize: Theme.fontSizeSmall
-                        }
-
-                        Label {
-                            visible: (!modelData.blocks || modelData.blocks.length === 0)
-                            width: parent.width
-                            text: modelData.content && modelData.content.length > 0 ? modelData.content : (modelData.excerpt ? modelData.excerpt : "")
-                            textFormat: Text.RichText
-                            wrapMode: Text.Wrap
-                            font.pixelSize: Theme.fontSizeSmall
-                        }
-
-                        Row {
-                            spacing: Theme.paddingLarge
-
-                            Label {
-                                text: "赞同 " + (modelData.voteupCount ? modelData.voteupCount : 0)
-                                font.pixelSize: Theme.fontSizeExtraSmall
-                                color: Theme.secondaryColor
-                            }
-                            Label {
-                                text: (modelData.commentCount ? modelData.commentCount : 0) + " 评论 · 点按查看详情与评论"
-                                font.pixelSize: Theme.fontSizeExtraSmall
-                                color: Theme.secondaryColor
-                            }
-                        }
-
-                        Separator {
-                            width: parent.width
-                            color: Theme.primaryColor
-                        }
-                    }
-
-                    onClicked: {
-                        if (modelData.id) {
-                            pageStack.push(Qt.resolvedUrl("AnswerPage.qml"), { answerId: modelData.id })
-                        }
+            Component.onCompleted: {
+                if (model.blocksJson && model.blocksJson.length > 0) {
+                    try {
+                        parsedBlocks = JSON.parse(model.blocksJson)
+                    } catch (e) {
+                        parsedBlocks = []
                     }
                 }
             }
+
+            Column {
+                id: ansCol
+                x: Theme.horizontalPageMargin
+                y: Theme.paddingLarge
+                width: ansRow.width - 2 * Theme.horizontalPageMargin
+                spacing: Theme.paddingMedium
+
+                Label {
+                    width: parent.width
+                    text: model.authorName && model.authorName.length > 0 ? model.authorName : "匿名用户"
+                    color: Theme.highlightColor
+                    font.pixelSize: Theme.fontSizeSmall
+                    font.bold: true
+                }
+
+                RichBlockList {
+                    visible: ansRow.parsedBlocks && ansRow.parsedBlocks.length > 0
+                    width: parent.width
+                    blocks: ansRow.parsedBlocks
+                    fontSize: Theme.fontSizeSmall
+                }
+
+                Label {
+                    visible: !ansRow.parsedBlocks || ansRow.parsedBlocks.length === 0
+                    width: parent.width
+                    text: model.content && model.content.length > 0 ? model.content : (model.excerpt ? model.excerpt : "")
+                    textFormat: Text.RichText
+                    wrapMode: Text.Wrap
+                    font.pixelSize: Theme.fontSizeSmall
+                }
+
+                Row {
+                    spacing: Theme.paddingLarge
+
+                    Label {
+                        text: "赞同 " + (model.voteupCount ? model.voteupCount : 0)
+                        font.pixelSize: Theme.fontSizeExtraSmall
+                        color: Theme.secondaryColor
+                    }
+                    Label {
+                        text: (model.commentCount ? model.commentCount : 0) + " 评论 · 点按查看详情与评论"
+                        font.pixelSize: Theme.fontSizeExtraSmall
+                        color: Theme.secondaryColor
+                    }
+                }
+
+                Separator {
+                    width: parent.width
+                    color: Theme.primaryColor
+                }
+            }
+
+            onClicked: {
+                if (model.id) {
+                    pageStack.push(Qt.resolvedUrl("AnswerPage.qml"), { answerId: model.id })
+                }
+            }
+        }
+
+        footer: Column {
+            width: list.width
+            spacing: Theme.paddingMedium
 
             Button {
                 visible: !page.answersEnd && !page.loading
@@ -345,7 +372,7 @@ Page {
                 text: "加载更多回答"
                 onClicked: {
                     page.loading = true
-                    zhihu.loadAnswers(page.questionId, page.answersList.length, "default")
+                    zhihu.loadAnswers(page.questionId, answerModel.count, "default")
                 }
             }
 
@@ -355,6 +382,8 @@ Page {
                 running: page.loading
                 visible: running
             }
+
+            Item { width: 1; height: Theme.paddingLarge }
         }
 
         VerticalScrollDecorator { }

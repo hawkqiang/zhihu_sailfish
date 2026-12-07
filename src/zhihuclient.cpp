@@ -838,6 +838,8 @@ QVariantMap ZhihuClient::normalizeAnswer(const QVariantMap &target)
         }
     }
     out.insert(QStringLiteral("blocks"), blocks);
+    out.insert(QStringLiteral("blocksJson"),
+               QString::fromUtf8(QJsonDocument(QJsonArray::fromVariantList(blocks)).toJson(QJsonDocument::Compact)));
     out.insert(QStringLiteral("excerpt"), excerpt);
     out.insert(QStringLiteral("voteupCount"), target.value(QStringLiteral("voteup_count")).toInt());
     out.insert(QStringLiteral("commentCount"), target.value(QStringLiteral("comment_count")).toInt());
@@ -1367,7 +1369,7 @@ void ZhihuClient::loadAnswers(const QString &questionId, int offset, const QStri
 {
     setBusy(true);
     const QString sort = sortBy.isEmpty() ? QStringLiteral("default") : sortBy;
-    const QString path = QStringLiteral("/api/v4/questions/%1/answers?limit=10&offset=%2"
+    const QString path = QStringLiteral("/api/v4/questions/%1/answers?limit=8&offset=%2"
                                         "&sort_by=%3&platform=desktop&include=%4")
                              .arg(questionId)
                              .arg(offset)
